@@ -5,51 +5,60 @@ OpenVSP-MCP-Server (`openvsp-mcp` 0.11.0 → OpenVSP 3.57.1).
 
 | Datei | Inhalt |
 | --- | --- |
-| `doppelrumpf_vtol.vsp3` | Modellstand (21 Geometrien) |
+| `doppelrumpf_vtol.vsp3` | Modellstand (20 Geometrien) |
 | `doppelrumpf_vtol_build.vspscript` | Reproduzierbares Erzeugungsskript (AngelScript, MCP `set_commands`) |
 
 ## Aufbau
 
-Architektur nach Referenzfoto: zwei parallele Rümpfe, transversales
-Hauptflügel über den Rümpfen, 4 VTOL-Rotoren auf den Rümpfen, V-Leitwerk an
-den Rumpfenden mit Höhenruder als Verbindung, Rumpfgondel mittig mit eigenem
-Schubpropeller.
+Architektur nach der CAD-Draufsicht (Bauteil-Zeichnung mit
+Beschriftung Pitotrohr / Lift Motor / Aileron / Pusher Motor /
+Vertical Stabilizer / Elevators):
+
+- **Mittlerer Rumpf** (`Rumpf_Mitte`, `FUSELAGE`): durchgehender Körper von
+  der Nase bis zum Heck, läuft **durch das Flügelblatt hindurch**
+- **Pusher-Propeller** am hinteren Ende dieses Rumpfes, Achse X → Vorschub
+- **Hauptflügel** quer, mittig, geht durch den mittleren Rumpf
+- **Zwei Rümpfe** parallel, jeweils vorn und hinten ein Lift-Rotor
+- **V-Leitwerke** an den Rumpfenden, nach außen geneigt
+- **Höhenruder** oben zwischen den beiden Leitwerkspitzen
+- **Pitotrohr** an der Rumpfnase, **Gimbal-Kamera** unter dem Rumpf
 
 ### Antriebskonzept
 
 | | Anzahl | Achse | Aufgabe |
 | --- | --- | --- | --- |
-| VTOL-Rotoren | 4 | Z (waagerechte Scheibe) | Schwebeflug, je 2 pro Rumpf (vorn + hinten) |
-| Schubpropeller | 1 | X (längs) | Vorschub, an der Rumpfgondel |
+| Lift-Rotoren | 4 | Z (waagerechte Scheibe) | Schwebeflug, je 2 pro Rumpf |
+| Pusher | 1 | X (längs) | Vorschub, am Ende des mittleren Rumpfes |
 
 ### Geometrien
 
 | Element | Geometrie | Maße / Parameter |
 | --- | --- | --- |
-| Hauptflügel | `WING` | Halbspanne 0,95 m, Wurzelsehne 0,30 m, Spitzenhinterkante 0,22 m, **Wortmann FX 63-137** |
-| Rümpfe | 2 × `FUSELAGE` | Länge 1,45 m, Ø 0,07 m, Kreis-Sektionen (`XS_CIRCLE`), Y = ±0,31 m, Z = +0,055 m |
-| V-Leitwerk | 2 × `WING` | Spannweite 0,30 m, 45° bzw. 135° geneigt, X = 1,28 m |
-| Höhenruder | `WING` | Spannweite 1,04 m, Sehne 0,28 m, Z = +0,272 m — verbindet die beiden Leitwerkspitzen |
-| Rumpfgondel | `POD` | Länge 0,34 m, Z = −0,07 m, mittig zwischen den Rümpfen |
-| Gimbal-Kamera | `POD` | Ø 0,10 m, X = 0,035 m, Z = −0,135 m |
-| Motorpods | 5 × `POD` | 4 VTOL-Pods (vorn/hinten je Rumpf) + 1 Schub-Pod an der Gondel |
-| Rotoren | 5 × `PROP` | Ø 0,28 m, 2 Blätter, 4× `Y_Rel_Rotation` −90 (Achse Z), Schub-Prop ohne Rotation (Achse X) |
-| Antennen | 2 × `POD` | Ø 0,003 m, X = 0,17 m |
+| Hauptflügel | `WING` | Halbspanne 0,95 m, Wurzelsehne 0,174 m, Spitzenhinterkante 0,137 m, Sweep 2°, **Wortmann FX 63-137** |
+| Rümpfe | 2 × `FUSELAGE` | Länge 0,97 m, Ø 0,050 m, Kreis-Sektionen (`XS_CIRCLE`), Y = ±0,28 m, Z = +0,055 m |
+| Mittlerer Rumpf | `FUSELAGE` | Länge 0,50 m, Ø max 0,114 m, X = 0…0,50 m, Z = +0,035 m |
+| V-Leitwerke | 2 × `WING` | Spannweite 0,28 m, 45° bzw. 135° geneigt, X = 0,95 m |
+| Höhenruder | `WING` | Spannweite 0,956 m, Sehne 0,24 m, Z = +0,253 m — verbindet die Leitwerkspitzen |
+| Lift-Rotoren | 4 × `PROP` | Ø 0,21 m (vorn) / 0,17 m (hinten), 3 Blätter, `Y_Rel_Rotation` −90 (Achse Z) |
+| Pusher | `PROP` | Ø 0,20 m, 3 Blätter, keine Rotation (Achse X) |
+| Motorpods | 5 × `POD` | 4 Lift-Pods + 1 Schub-Pod |
+| Pitotrohr | `POD` | Ø 0,006 m, X = −0,01 m, Y = −0,05 m, Z = +0,055 m |
+| Gimbal-Kamera | `POD` | Ø 0,079 m, X = 0,30 m, Z = −0,05 m |
 
 ## Gemessene Maße (STL-Bounding-Box)
 
 | | Wert |
 | --- | --- |
-| Länge X | 1,61 m |
+| Länge X | 1,24 m |
 | Spannweite Y | 1,90 m |
-| Höhe Z | 0,47 m |
+| Höhe Z | 0,35 m |
 
 ## Geometrie-Sets
 
 | Set | Name | Inhalt |
 | --- | --- | --- |
-| 3 | `Dicke_Ruempfe` | Rümpfe, Rumpfgondel, Gimbal, Antennen, Motorpods |
-| 4 | `Duenne_Traegflaechen` | Hauptflügel, V-Leitwerk, Höhenruder |
+| 3 | `Dicke_Ruempfe` | Rümpfe, mittlerer Rumpf, Gimbal, Motorpods, Pitotrohr |
+| 4 | `Duenne_Traegflaechen` | Hauptflügel, V-Leitwerke, Höhenruder |
 
 Sets 3/4 sind die Schnittstelle für VSPAERO-Läufe
 (`thick_geom_set: 3`, `thin_geom_set: 4`) — siehe
@@ -62,16 +71,35 @@ Das Hauptflügel-Profil stammt aus `../XFLR5_Profile/fx63137.dat`
 `.af` konvertiert: `../XFLR5_Profile/fx63137.af` (49 obere, 49 untere
 Punkte).
 
+## Abgleich mit der CAD-Vorlage
+
+Die Positionen wurden pixelgenau aus der CAD-Draufsicht ausgemessen und
+mit 1092 px/m umgerechnet (Bezugsgröße 1,90 m Spannweite):
+
+| Landmarke | CAD | Modell |
+| --- | --- | --- |
+| Rumpfnase | y = 221 px | X = 0,000 m |
+| Rumpfende / Pusher | y = 766 px | X = 0,498 m |
+| Flügel-Vorderkante | y = 576 px | X = 0,325 m |
+| Flügel-Hinterkante | y = 774 px | X = 0,500 m |
+| Lift-Motor vorn | y = 305 px | X = 0,077 m |
+| Lift-Motor hinten | y = 925 px | X = 0,644 m |
+| Boom-Rohrmitte | x = 842 / 1437 px | Y = ∓0,28 m |
+
 ## Offene Punkte
 
+- **Keine Ruderflächen.** Die CAD-Beschriftung nennt Aileron und
+  Elevators. In OpenVSP sind die hinteren Flächen per `TE_Flap_Flag`
+  aktivierbar, das Setzen über `SetParmVal`/`SetParmValUpdate` auf den
+  Container `XSec_1` bleibt jedoch wirkungslos (Flag bleibt 0, keine
+  Fehlermeldung) — der Wert wird offenbar nur interaktiv gesetzt.
+  Alternative: Aileron/Elevator als eigene `WING`-Geometrien anlegen.
 - **Kein VSPAERO-Lauf** bisher. Set-Definition und Referenzwerte für
   Sref/Bref/Cref sind vorbereitet, aber noch nicht gerechnet.
 - **Keine Massenbilanz.** Die Geometrie ist bewusst grob; Gewicht ist
   laut Projektvorgabe ein Verkaufskriterium und braucht vor der
   Fertigungstauglichkeit eine Schätzung je Baugruppe.
-- **Rotorblätter ohne Twist/Steigung modelliert.** Für VSPAERO
-  (Drehmomenteneinfluss) und für die Visualsierung der Schwebeflughaltung
-  müssten die Blattprofile nachgeschärft werden.
+- **Rotorblätter ohne Twist/Steigung modelliert.**
 
 ## Reproduktion
 
