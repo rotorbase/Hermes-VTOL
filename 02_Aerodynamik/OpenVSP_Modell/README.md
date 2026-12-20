@@ -19,8 +19,9 @@ Vertical Stabilizer / Elevators):
 - **Pusher-Propeller** am hinteren Ende dieses Rumpfes, Achse X → Vorschub
 - **Hauptflügel** quer, mittig, geht durch den mittleren Rumpf
 - **Zwei Rümpfe** parallel, jeweils vorn und hinten ein Lift-Rotor
-- **V-Leitwerke** an den Rumpfenden, nach außen geneigt
-- **Höhenruder** oben zwischen den beiden Leitwerkspitzen
+- **V-Leitwerke** an den Rumpfenden, 20° nach außen geneigt
+- **Höhenruder** als **Π-Bügel** quer über beiden Leitwerksspitzen,
+  mit 66 mm Überstand über beide Enden
 - **Pitotrohr** an der Rumpfnase, **Gimbal-Kamera** unter dem Rumpf
 
 ### Antriebskonzept
@@ -37,8 +38,8 @@ Vertical Stabilizer / Elevators):
 | Hauptflügel | `WING` | Halbspanne 0,95 m, Wurzelsehne 0,174 m, Spitzenhinterkante 0,137 m, Sweep 2°, **Wortmann FX 63-137** |
 | Rümpfe | 2 × `FUSELAGE` | Länge 0,97 m, Ø 0,050 m, Kreis-Sektionen (`XS_CIRCLE`), Y = ±0,28 m, Z = +0,055 m |
 | Mittlerer Rumpf | `FUSELAGE` | Länge 0,50 m, Ø max 0,114 m, X = 0…0,50 m, Z = +0,035 m |
-| V-Leitwerke | 2 × `WING` | Spannweite 0,28 m, 45° bzw. 135° geneigt, X = 0,95 m |
-| Höhenruder | `WING` | Spannweite 0,956 m, Sehne 0,24 m, Z = +0,253 m — verbindet die Leitwerkspitzen |
+| V-Leitwerke | 2 × `WING` | Spannweite 0,225 m, 70° bzw. 110° geneigt (20° zur Senkrechten), X = 0,95 m |
+| Höhenruder | `WING` | Spannweite 0,80 m, Sehne 0,16 m, Z = +0,215 m — Π-Bügel auf den Leitwerksspitzen, 66 mm Überstand je Seite |
 | Lift-Rotoren | 4 × `PROP` | Ø 0,21 m (vorn) / 0,17 m (hinten), 3 Blätter, `Y_Rel_Rotation` −90 (Achse Z) |
 | Pusher | `PROP` | Ø 0,20 m, 3 Blätter, keine Rotation (Achse X) |
 | Motorpods | 5 × `POD` | 4 Lift-Pods + 1 Schub-Pod |
@@ -51,7 +52,7 @@ Vertical Stabilizer / Elevators):
 | --- | --- |
 | Länge X | 1,24 m |
 | Spannweite Y | 1,90 m |
-| Höhe Z | 0,35 m |
+| Höhe Z | 0,36 m |
 
 ## Geometrie-Sets
 
