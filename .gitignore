@@ -60,6 +60,25 @@ $RECYCLE.BIN/
 *.polar.txt
 *.res
 
+# OpenVSP — VSPAERO-Laufartefakte und MCP-Run-Verzeichnisse
+*.vspaero
+*.vspgeom
+*.vspscript
+*.csf
+*.cuts
+*.vkey
+*.slc
+*.group.*
+*.quad.cases
+*.adb.cases
+*.case.*.quad.*.dat
+manifest.json
+history.csv
+openvsp.log
+solver.log
+/02_Aerodynamik/OpenVSP_Analysen/openvsp_runs/
+/12_Skripte_Tools/OpenVSP_Batch/openvsp_runs/
+
 # XFLR5 — temporäre Dateien
 *.wpa
 *.xfl
