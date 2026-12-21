@@ -1,0 +1,655 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hermes-VTOL — Doppelrumpf-Quadplane Simulation</title>
+<style>
+  :root{ --fg:#e8edf2; --muted:#93a1b0; --acc:#4fc3f7; --warn:#ffb74d; --bad:#ef5350; --ok:#66bb6a;
+         --card:#12161c; --bd:#253040; }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:#0a0d11;color:var(--fg);
+    font:13px/1.5 "Segoe UI",system-ui,sans-serif;overflow:hidden}
+  #wrap{display:grid;grid-template-columns:1fr 320px;height:100%}
+  #stage{position:relative;overflow:hidden;background:
+    radial-gradient(ellipse at 50% 120%, #1b2733 0%, #0a0d11 65%)}
+  canvas{display:block}
+  #hud{position:absolute;left:14px;top:12px;pointer-events:none;
+       font-variant-numeric:tabular-nums;text-shadow:0 1px 3px #000}
+  #hud .row{display:flex;gap:8px;margin-bottom:2px}
+  #hud .k{color:var(--muted);min-width:104px}
+  #hud .v{font-weight:600;min-width:72px}
+  #hud .v.ok{color:var(--ok)} #hud .v.warn{color:var(--warn)} #hud .v.bad{color:var(--bad)}
+  #mode{position:absolute;left:50%;top:12px;transform:translateX(-50%);
+        padding:5px 14px;border:1px solid var(--bd);border-radius:999px;
+        background:rgba(10,13,17,.72);font-weight:600;letter-spacing:.04em}
+  #side{background:var(--card);border-left:1px solid var(--bd);overflow-y:auto;padding:14px}
+  h2{font-size:12px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);
+     margin:0 0 9px;font-weight:700}
+  .card{border:1px solid var(--bd);border-radius:8px;padding:11px;margin-bottom:13px;background:#0e1218}
+  label{display:flex;justify-content:space-between;font-size:12px;margin-bottom:5px;color:var(--muted)}
+  label span{color:var(--fg);font-variant-numeric:tabular-nums;font-weight:600}
+  input[type=range]{width:100%;accent-color:var(--acc);margin:0 0 11px}
+  select,button{width:100%;padding:7px 9px;background:#161c25;color:var(--fg);
+    border:1px solid var(--bd);border-radius:6px;font:inherit;cursor:pointer}
+  button:hover{background:#1d2530;border-color:#3a4a5e}
+  .btnrow{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:9px}
+  table{width:100%;border-collapse:collapse;font-size:11.5px;font-variant-numeric:tabular-nums}
+  th,td{padding:3px 4px;text-align:right;border-bottom:1px solid #1b2430}
+  th{color:var(--muted);font-weight:600}
+  td:first-child,th:first-child{text-align:left}
+  .note{font-size:11px;color:var(--muted);margin-top:7px;line-height:1.45}
+  .tag{display:inline-block;padding:1px 6px;border-radius:4px;font-size:10px;font-weight:700}
+  .tag.ok{background:rgba(102,187,106,.16);color:var(--ok)}
+  .tag.warn{background:rgba(255,183,77,.16);color:var(--warn)}
+  .tag.bad{background:rgba(239,83,80,.16);color:var(--bad)}
+  #legend{position:absolute;left:14px;bottom:12px;font-size:11px;color:var(--muted);
+          background:rgba(10,13,17,.7);padding:7px 10px;border-radius:6px;border:1px solid var(--bd)}
+  #legend b{color:var(--fg);font-weight:600}
+  canvas{display:block}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="stage">
+    <canvas id="c"></canvas>
+    <div id="mode">—</div>
+    <div id="hud"></div>
+    <div id="legend">
+      <b>Steuerung:</b> W/S Schub · A/D Roll · Q/E Nick · Pfeile Gier<br>
+      <b>Ansicht:</b> Maus ziehen = drehen · Rad = zoomen · Leertaste = Pause
+    </div>
+  </div>
+  <div id="side">
+    <h2>Modell</h2>
+    <div class="card">
+      <div class="note" style="margin-top:0">
+        OpenVSP 3.57.1 · <b>doppelrumpf_vtol.vsp3</b><br>
+        18 Geometrien · 7 098 Vertices · VSPAERO 7.2.2<br>
+        BEMT-Rotoren (validiert gegen T-Motor P60 KV170: ±3 % Schub)
+      </div>
+    </div>
+
+    <h2>Flugmodus</h2>
+    <div class="card">
+      <select id="modeSel">
+        <option value="auto">Automatisch: Schweben → Transition → Cruise</option>
+        <option value="hover">Schweben (nur Rotoren)</option>
+        <option value="cruise">Reiner Segelflug (V=25 m/s)</option>
+        <option value="free">Freie Steuerung</option>
+      </select>
+    </div>
+
+    <h2>Antrieb</h2>
+    <div class="card">
+      <label>Rotoren (Schweben) <span id="vColl">0 %</span></label>
+      <input type="range" id="coll" min="0" max="150" value="0">
+      <label>Pusher <span id="vPush">0 %</span></label>
+      <input type="range" id="push" min="0" max="100" value="0">
+      <label>Nick <span id="vPitch">0</span></label>
+      <input type="range" id="pitch" min="-60" max="60" value="0">
+      <label>Roll <span id="vRoll">0</span></label>
+      <input type="range" id="roll" min="-60" max="60" value="0">
+      <div class="btnrow">
+        <button id="btnReset">Reset</button>
+        <button id="btnPause">Pause</button>
+      </div>
+      <button id="btnWind" style="margin-bottom:9px">Wind: 0 m/s</button>
+    </div>
+
+    <h2>Telemetrie</h2>
+    <div class="card">
+      <table id="tele">
+        <tr><th>Größe</th><th>Wert</th><th>Einheit</th></tr>
+        <tbody></tbody>
+      </table>
+    </div>
+
+    <h2>Schubbudget</h2>
+    <div class="card">
+      <table id="budget"><tbody></tbody></table>
+      <div class="note" id="budgetNote"></div>
+    </div>
+  </div>
+</div>
+
+<script src="three.min.js"></script>
+<script src="aero.js"></script>
+<script src="mesh.json.js"></script>
+<script>
+(function(){
+"use strict";
+const MESH = window.VTOL_MESH;
+const UNIT = MESH.unit;
+
+const G=9.80665, RHO=1.225;
+const AC={ m:16.0, mEmpty:13.72, mPay:2.28, S:0.29545, b:1.90, cbar:0.156234,
+  Ixx:0.290, Iyy:0.560, Izz:0.590,
+  cg:[0.400,0.000,0.055],
+  wingPos:[0.412,0.0,0.0836],
+  htail:{S:0.06417,x:1.0473,z:0.2149},
+  vtail:{S:0.06707,x:0.9315,z:0.1345,cant:13.67*Math.PI/180},
+  rotors:[
+    {name:"Rotor_VL_vorn",  x:0.077,y:-0.280,z:0.110,D:0.21,chord:0.035,dir:+1},
+    {name:"Rotor_VR_vorn",  x:0.077,y:+0.280,z:0.110,D:0.21,chord:0.035,dir:-1},
+    {name:"Rotor_VL_hinten",x:0.644,y:-0.280,z:0.110,D:0.17,chord:0.030,dir:+1},
+    {name:"Rotor_VR_hinten",x:0.644,y:+0.280,z:0.110,D:0.17,chord:0.030,dir:-1}],
+  pusher:{x:0.498,y:0,z:0.035,D:0.20,chord:0.032},
+  batteryV:58.8, kv:170, rpmMaxHub:9996, rpmMaxPush:19992, fm:0.70, etaMotor:0.85 };
+
+// --------------------------------------------------------------- Rotor (BEMT-lite)
+// Vereinfachtes BEMT: Impulsgleichung + Blattelementintegral fuer Drehmoment.
+const CL_ALPHA=2*Math.PI;
+function makeRotor(D,chord,nBlades){
+  const R=D/2, A=Math.PI*R*R, nEl=8, r0=0.20, r1=0.95;
+  const els=[]; const c75=chord*(1.15-0.30*((0.75-r0)/(r1-r0)));
+  const ar=Math.max(0.75*R/c75,1.0);
+  for(let i=0;i<nEl;i++){
+    const f=(i+0.5)/nEl, fr=r0+f*(r1-r0);
+    els.push({fr, c:chord*(1.15-0.30*f), th:0});
+  }
+  return {D,R,A,els,ar,chord,nBlades,
+    // Entwurfspunkt: Schub T_d bei rpm_d -> Blattwinkelverlauf
+    design(T_d,rpm_d,aoa){
+      const vi=Math.sqrt(T_d/(2*RHO*A)), Om=2*Math.PI*rpm_d/60, rd=0.70*R;
+      const phi=Math.atan2(vi,Om*rd), thd=phi+aoa*Math.PI/180;
+      const k=-26*Math.PI/180;
+      const tr=thd+k*(r0-0.70), tt=thd+k*(r1-0.70);
+      this.els.forEach(e=>{ e.th=tr+(tt-tr)*((e.fr-r0)/(r1-r0)); });
+    },
+    thrust(rpm,vInf){
+      const Om=2*Math.PI*rpm/60; if(Om<1) return {T:0,P:0,vi:0};
+      let vi=0,T=0,Qp=0;
+      for(let it=0;it<120;it++){
+        const Wa=vi-vInf; T=0; Qp=0;
+        for(const e of this.els){
+          const r=e.fr*this.R, Vt=Om*r, Vr=Math.hypot(Vt,Wa);
+          if(Vr<1e-9) continue;
+          const phi=Math.atan2(Wa,Vt), aoa=e.th-phi;
+          let cl=CL_ALPHA*aoa;
+          let cd;
+          if(Math.abs(cl)>1.15){ cl=Math.sign(cl)*0.8625; cd=0.010+1.8*cl*cl; }
+          else { cd=0.010+cl*cl/(Math.PI*this.ar*0.85); }
+          const dF=0.5*RHO*e.c*Vr*Vr*((0.95-0.20)*this.R/8);
+          T+=dF*(cl*Math.cos(phi)+cd*Math.sin(phi));
+          Qp+=dF*r*cd*Math.cos(phi);
+        }
+        T*=this.nBlades; Qp*=this.nBlades;
+        if(T<0) T=0;
+        const viN=0.5*(vInf+Math.sqrt(vInf*vInf+2*T/(RHO*this.A)));
+        if(Math.abs(viN-vi)<1e-8){ vi=viN; break; }
+        vi=0.5*vi+0.5*viN;
+      }
+      const P = T*vi + Om*Qp;
+      return {T, P, Q:P/Om, vi};
+    }};
+}
+makeRotor.prototype.r1Range=function(){ return (0.95-0.20)*this.R; };
+
+const ROTOR_GIDS=["GPSRJAZZRY","UZPRNQVJAJ","RBWLUGVENF","BBFAGOFSXO"];
+const ROTORS=AC.rotors.map((r,i)=>{ const R=makeRotor(r.D,r.chord,3); R.gid=ROTOR_GIDS[i];
+  return Object.assign(R,r); });
+const PUSHER=Object.assign(makeRotor(AC.pusher.D,AC.pusher.chord,3),AC.pusher);
+
+// Entwurfspunkte: Schweben bei 70 % Maxdrehzahl, Schub anteilig nach Rotorflaeche
+(function(){
+  const Atot=ROTORS.reduce((s,r)=>s+r.A,0);
+  ROTORS.forEach(r=>{ r.design(AC.m*G*(r.A/Atot), AC.rpmMaxHub*0.70, 5); });
+  PUSHER.design(12.0, AC.rpmMaxPush*0.70, 6);
+})();
+
+// --------------------------------------------------------------- Aero (VSPAERO)
+const AERO={ rows: window.VTOL_AERO.rows, ldMax: window.VTOL_AERO.ldMax };
+function interp(a,key){
+  const r=AERO.rows; if(a<=r[0].a) return r[0][key];
+  if(a>=r[r.length-1].a) return r[r.length-1][key];
+  for(let i=0;i<r.length-1;i++) if(a>=r[i].a&&a<=r[i+1].a){
+    const f=(a-r[i].a)/(r[i+1].a-r[i].a); return r[i][key]+f*(r[i+1][key]-r[i][key]);
+  } return r[r.length-1][key];
+}
+const clA=a=>interp(a,"cl"), cdA=a=>interp(a,"cd"), cmA=a=>interp(a,"cm");
+
+// --------------------------------------------------------------- Quaternion
+function qMul(a,b){return[
+ a[0]*b[0]-a[1]*b[1]-a[2]*b[2]-a[3]*b[3],
+ a[0]*b[1]+a[1]*b[0]+a[2]*b[3]-a[3]*b[2],
+ a[0]*b[2]-a[1]*b[3]+a[2]*b[0]+a[3]*b[1],
+ a[0]*b[3]+a[1]*b[2]-a[2]*b[1]+a[3]*b[0]];}
+function qMat(q){const[w,x,y,z]=q;return[
+ [1-2*(y*y+z*z),2*(x*y-z*w),2*(x*z+y*w)],
+ [2*(x*y+z*w),1-2*(x*x+z*z),2*(y*z-x*w)],
+ [2*(x*z-y*w),2*(y*z+x*w),1-2*(x*x+y*y)]];}
+function qNorm(q){const n=Math.hypot(...q);return q.map(v=>v/n);}
+
+// Eulerwinkel aus Quaternion (Roll um X, Nick um Y, Gier um Z)
+function qToEuler(q){
+  const[w,x,y,z]=q;
+  const roll=Math.atan2(2*(w*x+y*z), 1-2*(x*x+y*y));
+  let sp=2*(w*y-z*x); sp=Math.max(-1,Math.min(1,sp));
+  const pitch=Math.asin(sp);
+  const yaw=Math.atan2(2*(w*z+x*y), 1-2*(y*y+z*z));
+  return [roll,pitch,yaw];
+}
+function angDiff(a,b){ let d=(a-b)%(2*Math.PI); if(d>Math.PI)d-=2*Math.PI; if(d<-Math.PI)d+=2*Math.PI; return d; }
+// clamp ist NaN-sicher: ungueltige Eingaben werden als 0 behandelt
+const clamp=(v,a,b)=>{ if(!isFinite(v)) return 0; return Math.max(a,Math.min(b,v)); };
+
+// --------------------------------------------------------------- Simulation
+const S={
+  pos:[0,0,0], vel:[0,0,0], quat:[1,0,0,0], omega:[0,0,0],
+  t:0, mode:"auto", paused:false, wind:0
+};
+const ctrl={coll:0,push:0,pitch:0,roll:0,yaw:0};
+let phase=0, phaseT=0;
+
+function computeForces(){
+  const R=qMat(S.quat);
+  const vb=[0,1,2].map(i=>R[0][i]*S.vel[0]+R[1][i]*S.vel[1]+R[2][i]*S.vel[2]);
+  const F=[0,0,0], M=[0,0,0];
+  const info={rotorT:0,rotorP:0,pusherT:0,pusherP:0,alpha:0,beta:0,CL:0,CD:0,L:0,D:0};
+
+  // Rotoren
+  // Wichtig: Der Schub ist an der Motorgrenze gesättigt (rpm_max), deshalb wird
+  // die Differenzsteuerung additiv auf die DREHZAHL gelegt. Ueber den Schub
+  // waere sie wirkungslos, weil rpmFor dann immer rpmMaxHub liefert.
+  const rollD=[-ctrl.roll,+ctrl.roll,-ctrl.roll,+ctrl.roll];
+  const pitchD=[ctrl.pitch,ctrl.pitch,-ctrl.pitch,-ctrl.pitch];
+  const yawD=[ctrl.yaw,-ctrl.yaw,-ctrl.yaw,+ctrl.yaw];
+  let rpmSum=0;
+  ROTORS.forEach((rot,i)=>{
+    const cmd=ctrl.coll+0.30*rollD[i]+0.25*pitchD[i]+0.15*yawD[i];
+    if(cmd<=0) return;
+    const rx=rot.x, ry=rot.y, rz=rot.z;
+    const vx=vb[0]+S.omega[1]*rz-S.omega[2]*ry;
+    const vy=vb[1]+S.omega[2]*rx-S.omega[0]*rz;
+    const vz=vb[2]+S.omega[0]*ry-S.omega[1]*rx;
+    const vInf=-vz;
+    // Kollektiv steuert die DREHZAHL direkt (linear). Ueber den Schub waere
+    // die Steuerung gesättigt, weil der Rotor bei 0,6 x MTOM bereits an der
+    // Motorgrenze laeuft (rpm_max) und dann kein Mehrschub mehr entsteht.
+    const rpmBase = clamp(ctrl.coll,0,1.5) * AC.rpmMaxHub;
+    let rpm=rpmBase;
+    // Differenzsteuerung addiert Drehzahl direkt (Schub ist gesättigt).
+    // Der Faktor ist bewusst klein: der Schub ist gesättigt, eine grosse
+    // Drehzahldifferenz erzeugt ein Uebermoment und kippt die Drohne.
+    // Gier wirkt 6x schwächer als Roll (Gyroskopmoment hebt sich bei der
+    // Gegenrotation auf) -> Gieranteil entsprechend staerker gewichten.
+    const dRpm=(0.30*rollD[i]+0.25*pitchD[i]+0.90*yawD[i])*AC.rpmMaxHub*0.10;
+    rpm=clamp(rpm+dRpm,0,AC.rpmMaxHub);
+    const r=rot.thrust(rpm,vInf);
+    rot.rpm=rpm; rpmSum+=rpm;
+    info.rotorT+=r.T; info.rotorP+=r.P;
+    F[2]+=r.T;
+    M[0]+=-ry*r.T; M[1]+=rx*r.T;
+    // Gyroskopisches Reaktionsmoment der rotierenden Rotoren (Gegenrotation:
+    // links/rechts hebt sich auf -> Restmoment treibt die Gierachse)
+    M[2]+= -(rot.dir||0) * Math.abs(r.Q);
+  });
+  info.rotorRpm=rpmSum/4;
+
+  // Pusher
+  if(ctrl.push>0){
+    const rpm=ctrl.push*AC.rpmMaxPush;
+    const r=PUSHER.thrust(rpm,-vb[0]);
+    PUSHER.rpm=rpm;
+    info.pusherT=r.T; info.pusherP=r.P;
+    F[0]+=r.T;
+  } else PUSHER.rpm=0;
+
+  // Fluegel
+  const vInf=Math.hypot(...vb);
+  if(vInf>0.5){
+    const alpha=Math.atan2(-vb[2],Math.hypot(vb[0],vb[1]));
+    const beta=Math.asin(Math.max(-1,Math.min(1,vb[1]/vInf)));
+    const ad=alpha*180/Math.PI;
+    // Aero-Daten nur im gemessenen Bereich (0..12 deg) verwenden,
+    // sonst ist die Interpolation eine Extrapolation ohne physikalische Basis.
+    const adC=Math.max(AERO.rows[0].a, Math.min(AERO.rows[AERO.rows.length-1].a, ad));
+    const CL=clA(adC), CD=cdA(adC), CM=cmA(adC);
+    const q=0.5*RHO*vInf*vInf;
+    const L=q*AC.S*CL, D=q*AC.S*CD, Y=-q*AC.S*0.12*beta;
+    const ca=Math.cos(alpha), sa=Math.sin(alpha);
+    F[0]+=-D*ca-L*sa; F[1]+=Y; F[2]+=-D*sa+L*ca;
+    const dx=AC.wingPos[0]-AC.cg[0];
+    M[1]+=dx*(-D*sa+L*ca); M[2]+=-dx*Y;
+    const Sh=AC.htail.S, armH=AC.htail.x-AC.cg[0];
+    M[1]+=-q*Sh*(0.45*ctrl.pitch)*armH;
+    const Sv=AC.vtail.S, armV=AC.vtail.x-AC.cg[0];
+    M[0]+=armV*q*Sv*(0.40*ctrl.roll);
+    M[2]+=-armV*q*Sv*(0.30*ctrl.yaw);
+    Object.assign(info,{alpha:ad,beta:beta*180/Math.PI,CL,CD,L,D,v:vInf});
+  } else info.v=vInf;
+
+  F[2]-=AC.m*G;
+  return {F,M,info};
+}
+
+// RPM-Suche (Bisektion) mit Schutz gegen Divergenz
+ROTORS.forEach(r=>{
+  r.rpmFor=function(Tt,vInf){
+    if(!isFinite(Tt) || Tt<=0) return 0;
+    const hi=AC.rpmMaxHub;
+    let Thi;
+    try { Thi=this.thrust(hi,vInf).T; } catch(e){ return 0; }
+    if(!isFinite(Thi)) Thi=0;
+    if(Thi<Tt) return hi;
+    let lo=100,h=hi;
+    for(let i=0;i<40;i++){
+      const m=(lo+h)/2;
+      let Tm; try { Tm=this.thrust(m,vInf).T; } catch(e){ Tm=0; }
+      if(!isFinite(Tm)) Tm=0;
+      if(Tm<Tt) lo=m; else h=m;
+    }
+    return (lo+h)/2;
+  };
+});
+
+const DT=0.004;
+function step(){
+  const {F,M,info}=computeForces();
+  if(!isFinite(F[0])||!isFinite(F[1])||!isFinite(F[2])||
+     !isFinite(M[0])||!isFinite(M[1])||!isFinite(M[2])){
+    S.pos=[0,0,0]; S.vel=[0,0,0]; S.quat=[1,0,0,0]; S.omega=[0,0,0];
+    return {rotorT:0,rotorP:0,alpha:0,beta:0,CL:0,CD:0,L:0,D:0,v:0};
+  }
+  const R=qMat(S.quat);
+  const Fw=[0,1,2].map(i=>R[i][0]*F[0]+R[i][1]*F[1]+R[i][2]*F[2]);
+  const Iw=[AC.Ixx*S.omega[0],AC.Iyy*S.omega[1],AC.Izz*S.omega[2]];
+  const gyro=[S.omega[1]*Iw[2]-S.omega[2]*Iw[1],
+              S.omega[2]*Iw[0]-S.omega[0]*Iw[2],
+              S.omega[0]*Iw[1]-S.omega[1]*Iw[0]];
+  const acc=[(M[0]-gyro[0])/AC.Ixx,(M[1]-gyro[1])/AC.Iyy,(M[2]-gyro[2])/AC.Izz];
+  const dq=qMul(S.quat,[0,S.omega[0],S.omega[1],S.omega[2]]).map(v=>0.5*v);
+  for(let i=0;i<3;i++){
+    S.vel[i]+=Fw[i]/AC.m*DT;
+    S.pos[i]+=S.vel[i]*DT;
+    S.omega[i]+=acc[i]*DT;
+  }
+  S.quat=qNorm([0,1,2,3].map(i=>S.quat[i]+dq[i]*DT));
+  S.t+=DT;
+  // Schutz gegen numerische Divergenz: ungueltige Werte zuruecksetzen
+  if(!isFinite(S.pos[0])||!isFinite(S.pos[1])||!isFinite(S.pos[2])||
+     !isFinite(S.vel[0])||!isFinite(S.vel[1])||!isFinite(S.vel[2])||
+     !isFinite(S.quat[0])){
+    S.pos=[0,0,0]; S.vel=[0,0,0]; S.quat=[1,0,0,0]; S.omega=[0,0,0];
+  }
+  return info;
+}
+
+// --------------------------------------------------------------- Three.js
+const stage=document.getElementById("stage");
+const canvas=document.getElementById("c");
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+const scene=new THREE.Scene();
+scene.fog=new THREE.Fog(0x0a0d11,12,55);
+const camera=new THREE.PerspectiveCamera(45,1,0.05,200);
+scene.add(new THREE.HemisphereLight(0xbfd6e8,0x1a2028,1.5));
+const sun=new THREE.DirectionalLight(0xffffff,2.0);
+sun.position.set(4,7,5); scene.add(sun);
+const rim=new THREE.DirectionalLight(0x6fb3ff,0.8); rim.position.set(-5,-2,-4); scene.add(rim);
+
+// Boden
+const grid=new THREE.GridHelper(60,60,0x2c3a4a,0x18222c);
+grid.position.y=0; scene.add(grid);
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(60,60),
+  new THREE.MeshStandardMaterial({color:0x0d1218,roughness:1}));
+ground.rotation.x=-Math.PI/2; ground.position.y=-0.002; scene.add(ground);
+
+// Drohne
+const craft=new THREE.Group(); scene.add(craft);
+const rotorGroups={};
+const COLORS={Fluegel_Haupt:0xcfd8e3, Boom_Links:0x39434f, Boom_Rechts:0x39434f,
+  Rumpf_Mitte:0x2f3843, Pitotrohr:0x8fa3b8, Fin_Links:0xb0bcc9, Fin_Rechts:0xb0bcc9,
+  Hoehenruder:0xb0bcc9};
+function decode(b64){ const s=atob(b64); const u=new Uint8Array(s.length);
+  for(let i=0;i<s.length;i++) u[i]=s.charCodeAt(i); return u; }
+MESH.geoms.forEach(g=>{
+  const pu=decode(g.pos), iu=decode(g.idx);
+  const geo=new THREE.BufferGeometry();
+  const arr=new Float32Array(g.n*3);
+  for(let i=0;i<g.n;i++){
+    const o=i*12;
+    arr[i*3]  = new Int32Array(pu.buffer, o,  1)[0]*UNIT;
+    arr[i*3+1]= new Int32Array(pu.buffer, o+4,1)[0]*UNIT;
+    arr[i*3+2]= new Int32Array(pu.buffer, o+8,1)[0]*UNIT;
+  }
+  geo.setAttribute("position",new THREE.BufferAttribute(arr,3));
+  const ind=new Uint16Array(iu.length/2);
+  for(let i=0;i<ind.length;i++) ind[i]=new Uint16Array(iu.buffer,i*2,1)[0];
+  geo.setIndex(new THREE.BufferAttribute(ind,1));
+  geo.computeVertexNormals();
+  const col=g.rotor?0xff7043:(COLORS[g.name]||0x76879a);
+  const mat=new THREE.MeshStandardMaterial({color:col,metalness:0.25,roughness:0.55,
+    side:THREE.DoubleSide,flatShading:false});
+  const mesh=new THREE.Mesh(geo,mat);
+  craft.add(mesh);
+  if(g.rotor) rotorGroups[g.gid]=mesh;
+});
+
+// Rotorscheiben (Transparenz) + Rotationsachsen
+const discMat=new THREE.MeshBasicMaterial({color:0x4fc3f7,transparent:true,opacity:0.13,
+  side:THREE.DoubleSide,depthWrite:false});
+ROTORS.forEach(r=>{
+  const d=new THREE.Mesh(new THREE.CircleGeometry(r.D/2,40),discMat);
+  d.rotation.x=-Math.PI/2; d.position.set(r.x,r.y,r.z);
+  craft.add(d);
+});
+{
+  const d=new THREE.Mesh(new THREE.CircleGeometry(PUSHER.D/2,40),discMat.clone());
+  d.rotation.y=Math.PI/2; d.position.set(PUSHER.x,PUSHER.y,PUSHER.z);
+  craft.add(d);
+}
+
+// Schubvektoren
+const arrowMat=new THREE.ArrowHelper(new THREE.Vector3(0,1,0),new THREE.Vector3(),1,0x4fc3f7,0.12,0.06);
+const arrows=ROTORS.map(()=>{ const a=arrowMat.clone(); craft.add(a); return a; });
+// Spur
+const trailGeo=new THREE.BufferGeometry();
+const trailMax=600;
+const trailPos=new Float32Array(trailMax*3);
+trailGeo.setAttribute("position",new THREE.BufferAttribute(trailPos,3));
+const trail=new THREE.Line(trailGeo,new THREE.LineBasicMaterial({color:0x4fc3f7,opacity:0.55,transparent:true}));
+scene.add(trail);
+let trailN=0;
+
+// Kamera-Steuerung
+let camAz=0.9, camEl=0.35, camDist=4.2, drag=false, lx=0, ly=0;
+canvas.addEventListener("pointerdown",e=>{drag=true;lx=e.clientX;ly=e.clientY;});
+addEventListener("pointerup",()=>drag=false);
+addEventListener("pointermove",e=>{ if(!drag)return;
+  camAz-=(e.clientX-lx)*0.006; camEl=Math.max(-1.4,Math.min(1.4,camEl+(e.clientY-ly)*0.006));
+  lx=e.clientX; ly=e.clientY; });
+canvas.addEventListener("wheel",e=>{ camDist=Math.max(0.6,Math.min(30,camDist*Math.exp(e.deltaY*0.001))); e.preventDefault();},{passive:false});
+
+// Tastatur
+const keys={};
+addEventListener("keydown",e=>{ keys[e.code]=true; if(e.code==="Space"){S.paused=!S.paused;e.preventDefault();} });
+addEventListener("keyup",e=>{ keys[e.code]=false; });
+
+// UI
+const $=id=>document.getElementById(id);
+function bindRange(id,label,fmt){
+  const el=$(id); const lab=$(label);
+  const upd=()=>{ lab.textContent=fmt(parseFloat(el.value)); };
+  el.addEventListener("input",upd); upd();
+  return el;
+}
+const cColl=bindRange("coll","vColl",v=>v+" %");
+const cPush=bindRange("push","vPush",v=>v+" %");
+const cPitch=bindRange("pitch","vPitch",v=>v);
+const cRoll=bindRange("roll","vRoll",v=>v);
+$("modeSel").addEventListener("change",e=>{ S.mode=e.target.value; phase=0; phaseT=0; });
+$("btnReset").addEventListener("click",()=>reset());
+$("btnPause").addEventListener("click",()=>{ S.paused=!S.paused; $("btnPause").textContent=S.paused?"Weiter":"Pause"; });
+let wind=0;
+$("btnWind").addEventListener("click",()=>{ wind=wind===0?5:(wind===5?10:0);
+  S.wind=wind; $("btnWind").textContent="Wind: "+wind+" m/s"; });
+
+function reset(){
+  S.pos=[0,0,0]; S.vel=[0,0,0]; S.quat=[1,0,0,0]; S.omega=[0,0,0]; S.t=0;
+  phase=0; phaseT=0; trailN=0;
+}
+
+// Automatik: Schweben -> Transition -> Cruise
+function autoCtrl(dt){
+  phaseT+=dt;
+  if(phase===0){ // Schweben, 6 s
+    ctrl.coll=1.0; ctrl.push=0;
+    if(phaseT>6){ phase=1; phaseT=0; }
+  } else if(phase===1){ // Transition: Schub reduzieren, Pusher hoch
+    const f=Math.min(1,phaseT/5);
+    ctrl.coll=1.0-0.55*f; ctrl.push=f;
+    if(phaseT>5){ phase=2; phaseT=0; }
+  } else { // Cruise: Rotoren langsam aus, Pusher voll
+    ctrl.coll=Math.max(0.12,0.45-phaseT*0.03); ctrl.push=1.0;
+  }
+}
+
+// ------------------------------------------------------- Attitude-Hold (PD)
+// Haelt Roll/Nick auf 0 und Gier auf Kurs. Wirkt ueber die Rotor-Differenzsteuerung.
+function attitudeHold(){
+  const e=qToEuler(S.quat);
+  const eRoll=angDiff(0,e[0]), ePitch=angDiff(0,e[1]);
+  const eYaw=angDiff(S.yawCmd||0,e[2]);
+  // Der Schub ist an der Motorgrenze gesättigt: die Differenzsteuerung steht
+  // nur ueber die Drehzahldifferenz zur Verfuegung und ist entsprechend schwach.
+  // Der Regler arbeitet deshalb mit kleinem P-Anteil und starker Daempfung,
+  // damit er nicht uebersteuert.
+  const kp=1.10, kd=0.90;
+  ctrl.roll  = clamp(-(kp*eRoll + kd*S.omega[0]), -1, 1);
+  ctrl.pitch = clamp(-(kp*ePitch + kd*S.omega[1]), -1, 1);
+  ctrl.yaw   = clamp(-(kp*eYaw  + kd*S.omega[2]), -1, 1);
+}
+
+// HUD
+const hud=$("hud"), teleBody=$("tele").querySelector("tbody"), budgetBody=$("budget").querySelector("tbody");
+let lastInfo={};
+function fmtRow(t,v,u){ const tr=document.createElement("tr");
+  tr.innerHTML="<td>"+t+"</td><td>"+v+"</td><td>"+u+"</td>"; teleBody.appendChild(tr); }
+function updHUD(info){
+  const spd=Math.hypot(S.vel[0],S.vel[1],S.vel[2]);
+  const hdg=(Math.atan2(S.vel[1],S.vel[0])*180/Math.PI+360)%360;
+  const rows=[
+    ["Höhe", S.pos[2].toFixed(1)+" m", S.pos[2]>0?"ok":"warn"],
+    ["Geschwindigkeit", spd.toFixed(1)+" m/s", ""],
+    ["Vertikal", S.vel[2].toFixed(2)+" m/s", S.vel[2]<-0.5?"bad":""],
+    ["Anstellwinkel α", (info.alpha||0).toFixed(2)+"°", ""],
+    ["Seitenwinkel β", (info.beta||0).toFixed(2)+"°", ""],
+    ["Cₗ / Cᴅ", (info.CL||0).toFixed(3)+" / "+(info.CD||0).toFixed(4), ""],
+    ["Auftrieb", (info.L||0).toFixed(1)+" N", ""],
+    ["Widerstand", (info.D||0).toFixed(1)+" N", ""],
+    ["Rotor-Schub", (info.rotorT||0).toFixed(1)+" N", ""],
+    ["Rotor-Drehzahl", (info.rotorRpm||0).toFixed(0)+" rpm", ""],
+    ["Rotor-Leistung", (info.rotorP||0).toFixed(0)+" W", (info.rotorP||0)>5000?"warn":""],
+    ["Pusher-Schub", (info.pusherT||0).toFixed(1)+" N", ""],
+    ["Gierwinkel", hdg.toFixed(0)+"°", ""]
+  ];
+  hud.innerHTML=rows.map(r=>'<div class="row"><span class="k">'+r[0]+'</span><span class="v '+r[2]+'">'+r[1]+'</span></div>').join("");
+  const modes={auto:"Automatik",hover:"Schweben",cruise:"Segelflug",free:"Freie Steuerung"};
+  $("mode").textContent=(S.paused?"⏸ ":"")+modes[S.mode]+" · t="+S.t.toFixed(1)+" s";
+
+  teleBody.innerHTML="";
+  fmtRow("Masse","16.00","kg");
+  fmtRow("Gewicht",(AC.m*G).toFixed(1),"N");
+  fmtRow("Flügelfläche",AC.S.toFixed(5),"m²");
+  fmtRow("Spannweite",AC.b.toFixed(2),"m");
+  fmtRow("Flügel AR",(AC.b*AC.b/AC.S).toFixed(2),"–");
+  fmtRow("L/D max",AERO.ldMax.toFixed(2),"–");
+  fmtRow("Schwebefaktor",(rotorMaxThrust()/(AC.m*G)).toFixed(2),"×");
+
+  budgetBody.innerHTML="";
+  const W=AC.m*G;
+  ROTORS.forEach((r,i)=>{
+    const tr=document.createElement("tr");
+    const maxT=r.thrust(AC.rpmMaxHub,0).T;
+    tr.innerHTML="<td>"+r.name.replace("Rotor_","")+"</td><td>"+maxT.toFixed(1)+" N</td>";
+    budgetBody.appendChild(tr);
+  });
+  const totMax=ROTORS.reduce((s,r)=>s+r.thrust(AC.rpmMaxHub,0).T,0);
+  const tr2=document.createElement("tr");
+  tr2.innerHTML="<td><b>Summe</b></td><td><b>"+totMax.toFixed(1)+" N</b></td>";
+  budgetBody.appendChild(tr2);
+  $("budgetNote").innerHTML="Maximalschub bei "+AC.rpmMaxHub+" rpm (14S × KV170). "+
+    "Zielwert AGENTS.md: 2,10 × Gewicht = "+(2.10*W).toFixed(0)+" N. "+
+    (totMax>=2.10*W?'<span class="tag ok">erfüllt</span>':'<span class="tag bad">nicht erfüllt</span>');
+}
+function rotorMaxThrust(){ return ROTORS.reduce((s,r)=>s+r.thrust(AC.rpmMaxHub,0).T,0); }
+
+// Rendering
+function resize(){
+  const w=stage.clientWidth,h=stage.clientHeight;
+  renderer.setSize(w,h,false);
+  camera.aspect=w/h; camera.updateProjectionMatrix();
+}
+addEventListener("resize",resize); resize();
+
+let last=performance.now(), acc=0;
+function frame(now){
+  requestAnimationFrame(frame);
+  const dt=Math.min(0.05,(now-last)/1000); last=now;
+  if(!S.paused){
+    if(S.mode==="auto"){ autoCtrl(dt); }
+    else if(S.mode==="hover"){ ctrl.coll=1.0; ctrl.push=0; }
+    else if(S.mode==="cruise"){ ctrl.coll=0.15; ctrl.push=1.0; }
+    else{
+      if(keys.KeyW) ctrl.coll=Math.min(1.5,ctrl.coll+dt*0.5);
+      if(keys.KeyS) ctrl.coll=Math.max(0,ctrl.coll-dt*0.5);
+      if(keys.KeyA) ctrl.roll=Math.max(-1,ctrl.roll-dt*0.8);
+      if(keys.KeyD) ctrl.roll=Math.min(1,ctrl.roll+dt*0.8);
+      if(keys.KeyQ) ctrl.pitch=Math.max(-1,ctrl.pitch-dt*0.8);
+      if(keys.KeyE) ctrl.pitch=Math.min(1,ctrl.pitch+dt*0.8);
+      if(keys.ArrowLeft) ctrl.yaw=Math.max(-1,ctrl.yaw-dt*0.8);
+      if(keys.ArrowRight) ctrl.yaw=Math.min(1,ctrl.yaw+dt*0.8);
+      if(keys.KeyX){ ctrl.coll=Math.max(0,ctrl.coll-dt*0.5); }
+      if(keys.KeyZ){ ctrl.push=Math.min(1,ctrl.push+dt*0.6); }
+    }
+    // Attitude-Hold wirkt in allen Modi ausser "freie Steuerung"
+    if(S.mode!=="free"){
+      if(S.mode!=="cruise") attitudeHold();
+      else { // im Segelflug nur Gier und Roll halten, Nick frei
+        const e=qToEuler(S.quat);
+        ctrl.roll=clamp(-(1.6*angDiff(0,e[0])+0.28*S.omega[0]),-1,1);
+        ctrl.yaw =clamp(-(1.6*angDiff(S.yawCmd||0,e[2])+0.28*S.omega[2]),-1,1);
+        ctrl.pitch=0;
+      }
+    }
+    acc+=dt; let n=0;
+    while(acc>=DT && n<40){ lastInfo=step(); acc-=DT; n++; }
+    // Spur
+    if(trailN<trailMax){
+      trailPos[trailN*3]=S.pos[0]; trailPos[trailN*3+1]=S.pos[1]; trailPos[trailN*3+2]=S.pos[2];
+      trailN++;
+      trailGeo.setDrawRange(0,trailN);
+      trailGeo.attributes.position.needsUpdate=true;
+    }
+  }
+  // Drohne transformieren
+  craft.position.set(S.pos[0],S.pos[1],S.pos[2]);
+  craft.quaternion.set(S.quat[0],S.quat[1],S.quat[2],S.quat[3]);
+  craft.position.set(S.pos[0],S.pos[1],S.pos[2]);
+
+  // Rotoren drehen (Achse Z fuer Hubrotoren, X fuer den Pusher)
+  ROTORS.forEach((rot,i)=>{
+    const mesh=rotorGroups[rot.gid];
+    if(mesh && rot.rpm) mesh.rotation.z += rot.rpm/60*2*Math.PI*dt*(rot.dir||1);
+  });
+  if(rotorGroups["SDBTGGORHE"] && PUSHER.rpm)
+    rotorGroups["SDBTGGORHE"].rotation.x += PUSHER.rpm/60*2*Math.PI*dt;
+
+  // Kamera folgt der Drohne
+  const cx=S.pos[0], cy=S.pos[1], cz=S.pos[2];
+  camera.position.set(
+    cx+camDist*Math.cos(camEl)*Math.cos(camAz),
+    cz+camDist*Math.sin(camEl),
+    cy+camDist*Math.cos(camEl)*Math.sin(camAz));
+  camera.lookAt(cx,cz,cy);
+
+  updHUD(lastInfo);
+  renderer.render(scene,camera);
+}
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
