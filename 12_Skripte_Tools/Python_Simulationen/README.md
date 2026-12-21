@@ -13,7 +13,7 @@ Offener Python-Stack zur Simulation des Hermes-VTOL-Doppelrumpf-Quadplans.
 
 ## Viewer starten
 
-```
+```bat
 start viewer_doppelrumpf.html
 ```
 
@@ -28,7 +28,7 @@ Segelflug · freie Steuerung
 
 ## Auswertung neu erzeugen
 
-```
+```bash
 python analyse_vtol.py \
   --analysen 02_Aerodynamik/OpenVSP_Analysen \
   --geoms 12_Skripte_Tools/Python_Simulationen/geoms \
