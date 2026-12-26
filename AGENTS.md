@@ -144,5 +144,11 @@ bei Abweichung neu zählen statt die Zahl zu beschönigen.
 
 ## Offene Termine
 
-- **22.10.2026, 10:30 MESZ** — VPS-Image-Update v0.21.3 auf v0.22.0, am
-  15.10. pausiert. Details im Skill `cronjob-paused-queue`.
+- ~~**22.10.2026, 10:30 MESZ** — VPS-Image-Update v0.21.3 auf v0.22.0, am
+  15.10. pausiert.~~ **ERLEDIGT am 23.10.2026, 09:54 UTC** — Update auf
+  **v0.22.5** durchgelaufen (nicht v0.22.0), Python 3.13.5 → 3.14.9,
+  `_config_version` 45 → 51, Docker-Port 32768 → 32769. Details in
+  `01_Dokumentation/Mem0-Setup/mem0_bestand_2026-10-23.md` (Zeilen 561, 566)
+  und `01_Dokumentation/Projekt-Memory.md`.
+  (Der frühere Verweis auf den Skill `cronjob-paused-queue` ist entfernt —
+  die Skill existiert nicht mehr.)

@@ -247,9 +247,19 @@ Alle Skripte versioniert in `13_VPS_Config/`. Telegram-Vorlage: Token live aus `
 
 | Datum/Uhrzeit | Worum | Owner | Quelle |
 |---|---|---|---|
-| 2026-10-22 10:30 MESZ (= 08:30 UTC) | VPS-Update `hvps-hermes-agent` v0.21.3 → v0.22.0 — nochmal angucken. User-Pause 2026-10-15 wegen Session-Frust. | testbot | Session 15.10.2026 — Telegram-Cronjob auf dem VPS (`hermes_update_reminder.sh`, self-disabling). |
+| ~~2026-10-22 10:30 MESZ (= 08:30 UTC)~~ **ERLEDIGT 23.10.2026, 09:54 UTC** | ~~VPS-Update `hvps-hermes-agent` v0.21.3 → v0.22.0 — nochmal angucken. User-Pause 2026-10-15 wegen Session-Frust.~~ Update lief durch auf **v0.22.5** (nicht v0.22.0), Python 3.13.5 → 3.14.9, `_config_version` 45 → 51, Docker-Port 32768 → 32769. | testbot | Update-Lauf 23.10.2026 — Beleg in `01_Dokumentation/Mem0-Setup/mem0_bestand_2026-10-23.md` (Zeilen 561, 566). |
 
-### 📌 Details zum verschobenen Update
+### 📌 Details zum Update (ABGESCHLOSSEN 23.10.2026, 09:54 UTC)
+
+> Stand: Das Update ist durchgelaufen, nicht verschoben. Die Details unten
+> beschreiben den Plan vor dem 23.10. und bleiben als Verlauf erhalten.
+> Ergebnis: v0.21.3 → **v0.22.5**, Python 3.13.5 → 3.14.9,
+> `_config_version` 45 → 51, Docker-Port wanderte 32768 → 32769.
+> Beleg: `01_Dokumentation/Mem0-Setup/mem0_bestand_2026-10-23.md` (Zeilen 561, 566).
+> Achtung: Binär-Rollback auf v0.21.3 gibt es nicht mehr (Rollback-Tag wurde
+> beim Lauf gelöscht) — Details siehe dieselbe Datei, Zeile 566.
+
+#### 📌 Plan vor dem Update (historisch)
 
 - **Container startete** 2026-09-22 04:01 UTC mit `code_version=0.21.3`, `code_sha=2463550c972800e0e443aa17ce0405912c80f296`.
 - **Neues Image verfügbar:** digest `sha256:b855f3555b9e424990ffb9f8f082ac9429a62d62a0b2752b87554b1344df95b8` (published 2026-10-13, „v0.22.0 The Threshold Release").
