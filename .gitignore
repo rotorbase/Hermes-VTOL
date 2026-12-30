@@ -188,6 +188,8 @@ local_config.yaml
 !/01_Dokumentation/Mem0-Setup/mem0-skill-watcher.py
 !/01_Dokumentation/Mem0-Setup/mem0-config.example.json
 !/01_Dokumentation/Mem0-Setup/mem0-deps-guard.vbs
+!/01_Dokumentation/Mem0-Setup/watchdog-llama-server.ps1
+!/01_Dokumentation/Mem0-Setup/watchdog-start.vbs
 !/01_Dokumentation/Mem0-Setup/post-update-fix.ps1
 
 # Persönliche / sensible Details (VPS-IP, persönliche Pfade, SSH-Aliase, persönliche Emails)

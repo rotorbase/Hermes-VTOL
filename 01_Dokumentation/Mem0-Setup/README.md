@@ -323,11 +323,47 @@ powershell -ExecutionPolicy Bypass -File "...\mem0-server.ps1" -Action status
 
 | Datei | Zweck |
 |---|---|
-| `mem0-config.json` | Mem0-Config (LLM, Embedder, pgvector) |
+| `mem0-config.json` | Mem0-Config (LLM, Embedder, pgvector) — **lokal, nicht versioniert** |
+| `mem0-config.example.json` | dieselbe Config als Vorlage ohne Secrets (versioniert) |
 | `mem0-server.ps1` | Start/Stop/Status Helfer |
-| `watchdog-llama-server.ps1` | Auto-Stop bei Inaktivitaet (10 Min) |
+| `watchdog-llama-server.ps1` | VRAM-Management + einmaliger Startup-Check je Hermes-Start |
+| `watchdog-start.vbs` | startet den Watchdog fensterlos und session-unabhaengig |
+| `mem0-deps-guard.vbs` | startet den Guard (Pruefung/Reparatur) fensterlos |
+| `post-update-fix.ps1` | Prueft + repariert Treiber, Deklaration und DB (`check`/`fix`/`guard`) |
+| `mem0_helper.py` | Python-Wrapper fuer add_fact / recall / log_skill |
+| `mem0_skill_watcher.py` | loggt neue Skills automatisch in mem0 |
 | `03-postgres-check.md` | PostgreSQL + pgvector Setup-Doku |
 | `README.md` | Diese Datei |
+
+---
+
+## 🩺 Selbstheilung nach jedem Hermes-Start
+
+Nach **jedem Start von Hermes** prueft der `Mem0-Watchdog` **einmal** (nicht
+pollingend) den mem0-Stack und repariert, was fehlt:
+
+| Pruefung | Wenn defekt |
+|---|---|
+| Postgres-Service `postgresql-x64-18` | Service wird gestartet |
+| `psycopg`, `psycopg_pool`, `psycopg2` in der aktiven Plugin-Env | Treiber werden per `uv pip install` nachinstalliert |
+| Deklaration des mem0-Plugins (`pyproject.toml`, `plugin.yaml`) | wird wiederhergestellt |
+| Verbindung zu `public.mem0` | wird gemeldet |
+
+Ausgeloest wird der Check im Watchdog beim Uebergang "Hermes war aus -> ist
+an" (fire-and-forget ueber `mem0-deps-guard.vbs`, ohne Fenster).
+Log: `mem0-deps-guard.log`.
+
+**Warum das noetig ist:** `hermes update` baut die Plugin-Env neu und
+installiert nur das, was das Plugin **deklariert**. `hermes plugins
+install/update mem0` ueberschreibt die Deklaration mit dem Upstream-Stand —
+dann fehlen die Treiber und mem0 meldet `Neither 'psycopg' nor 'psycopg2'
+library is available`.
+
+Manuell jederzeit pruefen und reparieren:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File ".\post-update-fix.ps1" -Action guard
+```
 
 ---
 

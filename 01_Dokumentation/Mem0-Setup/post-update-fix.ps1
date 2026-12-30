@@ -219,6 +219,35 @@ with psycopg.connect(host=cfg['host'], port=cfg['port'], user=cfg['user'],
     return ((Invoke-PythonFile -Python $py -ScriptPath $pyFile -Label 'DB-Check') -eq 0)
 }
 
+function Ensure-PostgresService {
+    # Datenbank-Check: laeuft der Postgres-Service? Wenn nicht, wird er gestartet.
+    $svc = Get-Service -Name 'postgresql-x64-18' -ErrorAction SilentlyContinue
+    if (-not $svc) {
+        Write-Log 'Postgres-Service postgresql-x64-18 nicht gefunden - DB-Check nicht moeglich.' 'WARN'
+        return $false
+    }
+    if ($svc.Status -eq 'Running') {
+        Write-Log 'Postgres-Service laeuft.' 'OK'
+        return $true
+    }
+    Write-Log 'Postgres laeuft nicht - starte Service ...' 'WARN'
+    try {
+        Start-Service -Name 'postgresql-x64-18' -ErrorAction Stop
+    } catch {
+        Write-Log "Postgres-Start fehlgeschlagen: $($_.Exception.Message)" 'ERROR'
+        return $false
+    }
+    for ($i = 0; $i -lt 15; $i++) {
+        Start-Sleep -Seconds 1
+        if ((Get-Service -Name 'postgresql-x64-18' -ErrorAction SilentlyContinue).Status -eq 'Running') {
+            Write-Log 'Postgres gestartet und laeuft.' 'OK'
+            return $true
+        }
+    }
+    Write-Log 'Postgres-Start nicht verifiziert.' 'ERROR'
+    return $false
+}
+
 function Ensure-PluginDeclaration {
     # Sicherstellt, dass das mem0-Plugin die Postgres-Treiber DEKLARIERT.
     # Ohne Deklaration installiert der naechste Env-Rebuild die Treiber nicht.
@@ -331,8 +360,15 @@ if ($importsOk) {
 
 if ($Action -eq 'guard') {
     if (-not (Ensure-PluginDeclaration)) { Write-Log 'Guard: Deklaration nicht reparierbar.' 'ERROR'; exit 1 }
+    Ensure-PostgresService
     if ($importsOk) {
-        Write-Log 'Guard: Deklaration + Treiber vollstaendig - keine Aktion noetig.' 'OK'
+        $guardDbOk = Test-Database -EnvPath $ActiveEnv
+        if ($guardDbOk) {
+            Write-Log 'Guard: Datenbank laeuft, Treiber + Deklaration vollstaendig.' 'OK'
+        } else {
+            Write-Log 'Guard: Treiber + Deklaration ok, aber Postgres nicht erreichbar.' 'ERROR'
+            exit 1
+        }
         exit 0
     }
     Write-Log 'Guard: Treiber fehlen - Reparaturlauf startet.' 'WARN'
